@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family summer</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:light-dark(#eaf5f8,#0c1a22);color:light-dark(#10242e,#eaf3f6);font:16px/1.5 system-ui,sans-serif}
+form{width:100%;max-width:360px}
+h1{margin:0 0 4px;font-size:30px;line-height:1.2;color:light-dark(#0b5c7a,#57b8da)}
+p{margin:0 0 20px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input,button{width:100%;min-height:48px;font:inherit;border-radius:8px;padding:0 14px}
+input{border:1px solid light-dark(#7c929d,#5b7683);background:light-dark(#fff,#132833);color:inherit}
+button{margin-top:12px;border:0;background:#0b5c7a;color:#fff;font-weight:600;cursor:pointer}
+button:disabled{opacity:.7;cursor:wait}
+:focus-visible{outline:3px solid light-dark(#c43d00,#ff9a5c);outline-offset:2px}
+#msg{min-height:24px;margin:12px 0 0;color:light-dark(#a80d25,#ff8c97)}
+</style></head><body>
+<form id="f">
+<h1>Family summer</h1>
+<p>This page is for family. Enter the password to open it.</p>
+<label for="pw">Password</label>
+<input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+<button id="go">Open</button>
+<p id="msg" role="alert"></p>
+</form>
+<noscript>This page needs JavaScript turned on.</noscript>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+const STORE='family-summers-password';
+const $=id=>document.getElementById(id);
+const box=JSON.parse($('payload').textContent);
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unlock(password){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bytes(box.salt),iterations:box.n},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(box.iv)},key,bytes(box.data));
+  return new TextDecoder().decode(html);
+}
+function show(html){document.open();document.write(html);document.close()}
+async function attempt(password,saved){
+  $('go').disabled=true;$('go').textContent='Opening';$('msg').textContent='';
+  try{
+    const html=await unlock(password);
+    try{localStorage.setItem(STORE,password)}catch{}
+    show(html);
+  }catch{
+    try{localStorage.removeItem(STORE)}catch{}
+    $('go').disabled=false;$('go').textContent='Open';
+    $('msg').textContent=saved?'The password has changed. Please enter the new one.':'That password didn\u2019t work. Please try again.';
+    $('pw').select();
+  }
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();attempt($('pw').value.trim().toLowerCase(),false)});
+let saved=null;try{saved=localStorage.getItem(STORE)}catch{}
+if(saved)attempt(saved,true);
+</script>
+</body></html>
